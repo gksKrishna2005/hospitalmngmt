@@ -1,0 +1,701 @@
+
+https://drive.google.com/drive/folders/15_WM-QYG96yJboztUrUdy6z_1Z7g2Tya
+
+
+Week 4: Maven-creation 
+Open Eclipse, click on file->click new->maven project->filter->quickstart(java),webapp(web application)->org.apache.maven.archetypes
+put some artifactid and then next, 
+click on project->run as->maven build->goals-> clean install test
+then run as java application or run on server 
+right click->show in local terminal->git bash 
+-----------------------------------------------------
+Question: Create a Docker Compose setup with a Node.js app and MongoDB.
+app.js
+const express = require('express');
+const { MongoClient } = require('mongodb');
+const app = express();
+const port = 3000;
+const uri = "mongodb://mongo:27017/testdb";
+app.get('/', async (req, res) => {
+    try {
+        const client = new MongoClient(uri);
+        await client.connect();
+        const db = client.db("testdb");
+        const count = await db.collection("items").countDocuments();
+        res.send(Connected to MongoDB. Documents count: ${count});
+        await client.close();
+    } catch (err) {
+        res.send("Error connecting to MongoDB: " + err);
+    }
+});
+app.listen(port, () => {
+    console.log(Server running on port ${port});
+});
+
+dockerfile
+FROM node:18
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+EXPOSE 3000
+CMD ["node", "app.js"]
+
+docker-compose.yml
+version: "3.9"
+services:
+  app:
+    build: .
+    container_name: node-app
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongo
+    environment:
+      - MONGO_URL=mongodb://mongo:27017/testdb
+  mongo:
+    image: mongo:6
+    container_name: mongo-db
+    restart: always
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"
+volumes:
+  mongo_data:
+
+command: docker-compose up --build
+----------------------------------------------------------------------------------------------------------------------------------------------
+Question: Write the Docker file and create the image and access the image in localhost
+
+app.js
+const http = require('http');
+const server = http.createServer((req, res) => {
+  res.end("Docker image is working on localhost!");
+});
+server.listen(3000, () => {
+  console.log("Server running on port 3000");
+});
+
+dockerfile
+FROM node:18
+WORKDIR /app
+COPY package*.json ./
+COPY app.js ./
+RUN npm install
+EXPOSE 3000
+CMD ["node", "app.js"]
+
+commands: 
+docker build -t my-node-app .
+docker run -d -p 3000:3000 --name mycontainer my-node-app
+docker stop mycontainer
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+✅ WEEK 8 — Jenkins Freestyle Jobs (VERY BEGINNER VERSION)
+Goal: Learn how to run Java & Web projects automatically using Jenkins.
+________________________________________
+⭐ PART 1 — Install & Open Jenkins
+1.	Open your browser.
+2.	Type: http://localhost:8080
+You will see the Jenkins dashboard.
+________________________________________
+⭐ PART 2 — Create Maven Java Build Job (MavenJava_Build)
+1️⃣ Click “New Item”
+•	Left side → first option.
+2️⃣ Give a name
+Example:
+MavenJava_Build
+Select:
+Freestyle Project
+Click OK.
+________________________________________
+3️⃣ Fill Project Details
+Inside Configuration page:
+Description:
+Java Build demo
+________________________________________
+4️⃣ Add GitHub Code
+Scroll to:
+✔ Source Code Management → Choose Git
+You will see a box:
+Repository URL
+Paste your Maven Java GitHub link here (example):
+https://github.com/someone/maven-java-demo.git
+________________________________________
+5️⃣ Build Steps (Very Important)
+Scroll to Build section → click:
+▶ Add Build Step → Invoke top-level Maven targets
+You will now add 2 steps:
+STEP A
+•	Maven version: select your configured Maven (example: MAVEN_HOME)
+•	Goals: clean
+STEP B (again click “Add Build Step”)
+•	Goals: install
+________________________________________
+6️⃣ Post-Build Actions
+Scroll down → Click:
+▶ Add post-build action → Archive the artifacts
+Files to archive: */
+Then again:
+▶ Add post-build action → Build other projects
+Enter: MavenJava_Test
+Choose:
+•	Trigger only if build is stable
+7️⃣ Save the job
+Click Save at bottom.
+________________________________________
+⭐ PART 3 — Create MavenJava_Test Job
+1️⃣ Click “New Item”
+Name: MavenJava_Test
+Select Freestyle → OK.
+________________________________________
+2️⃣ Description
+Test demo
+________________________________________
+3️⃣ Build Environment
+Scroll → tick:
+✔ Delete workspace before build starts
+Why?
+It removes old files so test always runs fresh.
+________________________________________
+4️⃣ Copy the build output from previous job
+Build Steps → Add Build Step → Copy artifacts from another project.
+Fill:
+•	Project name → MavenJava_Build
+•	Build → Stable build only
+•	Artifacts to copy: */
+________________________________________
+5️⃣ Add Test Step
+Add Build Step → Invoke top-level Maven targets
+•	Goals: test
+________________________________________
+6️⃣ Archive test results
+Add Post Build Action → Archive artifacts
+Files: */
+Click Save
+________________________________________
+⭐ PART 4 — Create Pipeline View
+Steps:
+1.	On Jenkins dashboard, click “+” beside “All”
+2.	Name: MavenJava_Pipeline
+3.	Select: Build Pipeline View
+4.	Pipeline flow:
+o	Initial job → MavenJava_Build
+5.	Save.
+________________________________________
+⭐ PART 5 — Run
+1.	Open pipeline view
+2.	Click “Run”
+3.	Green = success
+4.	Click boxes → open console
+________________________________________
+✨ Maven Java part DONE!
+________________________________________
+⭐ PART 6 — Repeat SAME for Maven Web Project
+You will create 3 jobs:
+1.	MavenWeb_Build
+2.	MavenWeb_Test
+3.	MavenWeb_Deploy
+And pipeline.
+The steps are exactly same as Java — except the deploy job:
+In MavenWeb_Deploy:
+•	Copy artifacts from test job
+•	Add Post-build Action → Deploy WAR/EAR to container
+•	WAR file: */.war
+•	Add Tomcat 9 remote server
+o	username: admin
+o	password: 1234
+o	URL: http://localhost:8085/
+Done.
+________________________________________
+✅ WEEK 9 — Scripted Pipeline (BEGINNER VERSION)
+Goal: Create ONE Jenkins job using Pipeline script.
+________________________________________
+1️⃣ Click “New Item”
+Name: ScriptedPipeline
+Choose: Pipeline
+Click OK.
+________________________________________
+2️⃣ Scroll down to Pipeline section
+Under Definition, select:
+Pipeline script
+Build triggers: Poll SCM
+________________________________________
+3️⃣ Paste the script
+
+pipeline {
+    agent any
+    tools {
+        maven 'MAVEN_HOME'
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                git(
+                    url: 'https://github.com/ParepalliViswambhar/maven-java.git',
+                    branch: 'main'
+                )
+            }
+        }
+        stage('Clean') {
+            steps {
+                bat "mvn clean"
+            }
+        }
+        stage('Install') {
+            steps {
+                bat "mvn install"
+            }
+        }
+        stage('Test') {
+            steps {
+                bat "mvn test"
+            }
+        }
+        stage('Package') {
+            steps {
+                bat "mvn package"
+            }
+        }
+    }
+}
+
+
+Change:
+git clone <paste your GitHub URL>
+And change “mavenjava” to your folder name if needed.
+________________________________________
+4️⃣ Save
+________________________________________
+5️⃣ Run
+Click Build now.
+Take screenshots of:
+•	Build stages
+•	Console output
+Done.
+________________________________________
+✅ WEEK 10 — Minikube, Kubernetes, Nagios, AWS (BEGINNER VERSION)
+________________________________________
+⭐ PART 1 — Minikube
+1️⃣ Start Minikube
+Open CMD or PowerShell:
+minikube start
+2️⃣ Create an nginx server
+kubectl create deployment mynginx --image=nginx
+Check:
+kubectl get pods
+3️⃣ Expose the deployment
+kubectl expose deployment mynginx --type=NodePort --port=80 --target-port=80
+4️⃣ Scale to 4 pods
+kubectl scale deployment mynginx --replicas=4
+->Port forwarding: kubectl port-forward svc/mynginx 8081:80
+8081 can be replaced by any
+->Kubernets dashboard 
+Minikube dashboard
+->Stopping
+kubectl delete deployment mynginx
+kubectl delete service mynginx
+minikube stop
+________________________________________
+⭐ PART 2 — Nagios in Docker
+1️⃣ Pull image
+docker pull jasonrivers/nagios:latest
+2️⃣ Run Nagios
+docker run --name nagiosdemo -p 8888:80 jasonrivers/nagios:latest
+3️⃣ Open browser
+Go to:
+http://localhost:8888
+Login:
+•	username: nagiosadmin
+•	password: nagios
+stopping: docker stop nagiosdemo
+________________________________________
+✅ WEEK 11 — GitHub Webhook + Jenkins Email (SUPER SIMPLE)
+________________________________________
+⭐ PART 1 — Install ngrok
+Run in CMD:
+ngrok http 8080
+You will see:
+https://abc123.ngrok.io (just for example)
+Copy this.
+________________________________________
+⭐ PART 2 — Add Webhook in GitHub
+1.	Open your GitHub repo → Settings → Webhooks
+2.	Click Add Webhook
+3.	Payload URL:
+https://abc123.ngrok.io/github-webhook/ (make sure to add /github-webhook/ at the end of your ngrok url)
+4.	Content type: application/json
+5.	Events: ✔ Just the push event
+6.	Add webhook
+________________________________________
+⭐ PART 3 — Configure Jenkins job
+Open your job → Configure → Build Triggers
+✔ Tick: GitHub hook trigger for GITScm polling
+Save.
+________________________________________
+⭐ PART 4 — Test webhook
+1.	Make any change to your GitHub project
+2.	Push the code
+3.	Jenkins WILL automatically start building
+DONE.
+________________________________________
+⭐ PART 5 — Email Notification Setup (Beginner version)
+Step 1 — Setup Gmail App Password
+1.	Open Google Account → Security
+2.	Turn on 2-step verification
+3.	Create App Password → choose “Other”
+4.	Copy the 16-character password
+________________________________________
+Step 2 — Jenkins Email settings
+In Jenkins:
+•	Manage Jenkins → Configure System
+•	Scroll to “E-mail Notification”
+•	Fill:
+SMTP Server → smtp.gmail.com
+Use SMTP Auth → ✔
+Username → your Gmail
+Password → (your app password) (16-character password that you got)
+Use SSL → ✔
+Port → 465
+Click Send test email
+If received → success.
+________________________________________
+⭐ PART 6 — Add email to Job
+Open your job → Configure → Post-build actions:
+Add:
+Editable Email Notification
+Add recipients → Save → Build.
+DONE.
+________________________________________
+✅ WEEK 12 — Deploying App in AWS EC2 Using Docker
+________________________________________
+⭐ PART 1 — Create EC2 instance
+1.	AWS → Start Lab and click on the green-dot → EC2 → Launch Instance
+2.	Name: ubuntu
+3.	AMI: Ubuntu Server 22.04 LTS (Free tier)
+4.	Instance type: t2.micro
+5.	Create new key pair → download .pem file
+6.	Security group:
+✔ SSH (22)
+✔ HTTP (80)
+7.	Launch instance.
+________________________________________
+⭐ PART 2 — Connect to EC2
+Go to instance → Click Connect → SSH tab
+Copy:
+ssh -i "your-key.pem" ubuntu@<your-public-ip>
+Paste into PowerShell.
+You are now inside your remote Ubuntu machine.
+________________________________________
+⭐ PART 3 — Install 
+Run:
+sudo apt update
+sudo apt-get install docker.io
+sudo apt install git
+sudo apt install nano
+________________________________________
+Create a html file and push into git or what ever is given 
+⭐ PART 4 — Clone your project
+git clone <your GitHub link>
+cd <project folder>
+________________________________________
+⭐ PART 5 — Create Dockerfile
+Run:
+nano Dockerfile
+Paste:
+FROM nginx:alpine
+COPY . /usr/share/nginx/html
+(For maven WEB project)-> docker file code 
+FROM tomcat:9-jdk11
+COPY target/*.war/usr/local/tomcat/webapps
+Save:
+•	CTRL + O → Enter
+•	CTRL + X
+________________________________________
+⭐ PART 6 — Build Docker image
+sudo docker build -t mywebapp .
+________________________________________
+⭐ PART 7 — Run the container
+sudo docker run -d -p 80:80 mywebapp
+________________________________________
+⭐ PART 8 — Open your website
+Copy your EC2 public IP
+Paste in browser → Your website appears 🎉
+->Stopping 
+sudo docker ps -> gives container id 
+sudo docker stop <container id>
+
+
+
+
+
+
+//WEBHOOKS
+
+in cmd type:
+ngrok.exe http 8080
+
+take the forwarding url from it
+
+1)Create the Jenkins job ->in the source code management select the git and enter git repo url and make sure the branch is same (*/main)
+
+2)In the triggers section select “Github hook trigger for GITScm polling”
+
+3)click on apply and save
+
+4)open the git hub repo open setting of repo and then go to webhooks
+
+5)Click on add a webhook and take the forwarding URL from ngrok and paste in payload URL and add /github-webhook/ along with the forwarding url
+Forwarding URL: https://corkier-darla-handsome.ngrok-free.dev
+Payload url: https://corkier-darla-handsome.ngrok-free.dev/github-webhook/
+
+6) make changes in the files in github
+7)click on commit changes
+automatically it will build itself
+
+
+
+
+
+
+//email notification
+open : https://myaccount.google.com/apppasswords =>generate password
+
+✅ Part 1 — Configure Email Notification in a Job
+Create a new job → choose Freestyle project
+Name the job
+Scroll to Post-build actions
+Enable Email Notification
+Add Recipient email (example: chandala.ruthwik@gmail.com)
+Save the job and build it
+
+✅ Part 2 — Global SMTP Configuration (Email Notification Heading)
+Manage Jenkins → System → Email Notification
+Open Manage Jenkins
+Open System
+Scroll to Email Notification section
+Fill these:
+SMTP Server:
+smtp.gmail.com
+Advanced:
+Username: your Gmail
+Password: 16-digit generated app password
+Use SSL: enabled
+SMTP Port:465
+Reply-To Address: your Gmail
+Test:
+Enter any valid recipient email
+Click Test configuration
+
+✅ Part 3 — Extended Email Notification Section
+Fill these:
+SMTP Server:smtp.gmail.com
+SMTP Port:465
+Use SSL: enabled
+Credentials:
+Add your Gmail + App Password (16-digit)
+Defaults:
+Default content type: text / html / leave default
+Default recipients: leave empty or add emails
+=>Triggers you can enable:
+Always
+Failure – Any
+Failure – X
+Status changed
+Success
+Test improvement
+Test regression
+Unstable (test failure)
+Failure → Success
+
+
+
+
+
+
+
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: mysql_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: wordpressdb
+      MYSQL_USER: wpuser
+      MYSQL_PASSWORD: wp123
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+
+  wordpress:
+    image: wordpress:latest
+    container_name: wordpress_app
+    restart: always
+    depends_on:
+      - db
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wpuser
+      WORDPRESS_DB_PASSWORD: wp123
+      WORDPRESS_DB_NAME: wordpressdb
+    ports:
+      - "8080:80"
+    volumes:
+      - wp_data:/var/www/html
+
+volumes:
+  mysql_data:
+  wp_data:
+
+
+
+
+
+1.docker pull reids
+2.docker run --name my-redis -d redis
+3.docker ps
+4.docker exec -it my-redis redis-cli (opens cli)
+  4.1. SET name "Alice"
+  4.2. GET name
+  4.3. exit
+5. docker stop my-redis
+6.docker start my-redis
+7. docker rm my-redis
+8. docker rmi redis
+
+
+docker file:
+FROM redis:latest
+CMD["redis-server"]
+
+docker build -t redisnew .
+docker run --name myredisnew -d redisnew
+docker ps
+docker stop myredisnew
+docker login
+docker ps -a
+docker commit <cont_id> dockerhub_id/redis1
+docker push docker_id/redis1
+docker rm <cont_id>
+docker rmi dockerid/redis1
+docker logout
+docker pull dockerid/redis1
+docker run --name myredis -d dockerid/redis1
+docker exec -it myredis redis-cli (same as above)
+(next docker stop and rm )
+
+
+
+
+
+
+
+
+#!/bin/bash
+# ================================
+# Git & GitHub Commands for Smart Assessment Hub
+# Replace placeholders like <your-name>, <your-email>, <branch-name>, <repo-url>
+# ================================
+
+# 1. Configure Git
+git config --global user.name "<your-name>"
+git config --global user.email "<your-email>"
+
+# 2. Initialize Git in project
+cd /path/to/Smart-Assessment-Hub
+git init
+
+# 3. Add all files and commit
+git add .
+git commit -m "Added automated grading module"
+
+# 4. Check status
+git status
+
+# 5. View commit history with author details
+git log --pretty=fuller
+
+# 6. Create a new branch
+git checkout -b <feedback-module-branch>
+
+# 7. Merge branch into main (resolve conflicts if any)
+git checkout main
+git merge <feedback-module-branch>
+# If conflicts occur, manually resolve, then:
+git add .
+git commit -m "Resolved merge conflict"
+
+# 8. Resolve merge conflict with another branch
+git checkout main
+git merge <report-module-branch>
+# Resolve conflicts manually
+git add .
+git commit -m "Resolved merge conflict with report-module"
+
+# 9. Create a patch file for last commit
+git format-patch -1 <commit_id>
+
+# 10. Apply a patch file
+git apply <patchfile.patch>
+
+# 11. Push branch to GitHub
+git remote add origin https://github.com/<your-username>/<repo-name>.git
+git push -u origin <branch-name>
+
+# 12. Fork & pull request workflow (manual steps also required on GitHub)
+git clone https://github.com/<your-username>/<forked-repo>.git
+cd <forked-repo>
+git checkout -b <new-feature-branch>
+git add .
+git commit -m "Implemented new feature"
+git push origin <new-feature-branch>
+# Then create Pull Request on GitHub UI
+
+# 13. Check differences between local branch and remote main
+git fetch origin
+git diff main origin/main
+
+
+
+
+
+git status
+git restore <file>
+git restore --staged <file>
+git commit -m "msg"
+git commit --amend
+git log
+git log --oneline
+git diff
+git diff --staged
+git show <commit>
+git branch
+git branch <name>
+git branch -d <name>
+git switch <branch>
+git switch -c <branch>
+git checkout <branch>
+git merge <branch>
+git rebase <branch>
+git rebase --continue
+git rebase --abort
+git reset <file>
+git reset --soft <commit>
+git reset --mixed <commit>
+git reset --hard <commit>
+git revert <commit>
+git stash
+git stash pop
+git stash list
+git stash drop
+git tag
+git tag <name>
+git tag -d <name>
+git cherry-pick <commit>
+git clean -f
+git show HEAD
+git blame <file>
